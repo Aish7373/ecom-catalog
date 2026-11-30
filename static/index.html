@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>My Store</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 15px; }
+    h1 { text-align: center; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .filters input, .filters select, .filters button { padding: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 15px; }
+    .card h3 { margin: 0 0 8px; }
+    .card button { margin-top: 10px; padding: 6px 10px; cursor: pointer; }
+    .price { color: #b12704; font-weight: bold; }
+    .cat { color: #666; font-size: 14px; }
+    .pager { text-align: center; margin-top: 20px; }
+    .cart { margin-top: 40px; border-top: 2px solid #ddd; padding-top: 10px; }
+    .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <h1>My Store</h1>
+
+  <div class="filters">
+    <input id="search" placeholder="Search products...">
+    <select id="category">
+      <option value="">All categories</option>
+      <option>Electronics</option>
+      <option>Clothing</option>
+      <option>Home</option>
+      <option>Fashion</option>
+    </select>
+    <input id="min" type="number" placeholder="Min price">
+    <input id="max" type="number" placeholder="Max price">
+    <button onclick="page = 1; load()">Apply</button>
+  </div>
+
+  <div id="products" class="grid"></div>
+
+  <div class="pager">
+    <button onclick="changePage(-1)">Previous</button>
+    <span id="pageNum">Page 1</span>
+    <button onclick="changePage(1)">Next</button>
+  </div>
+
+  <div class="cart">
+    <h2>Your cart</h2>
+    <div id="cart"></div>
+  </div>
+
+  <script>
+    let page = 1;
+    const limit = 6;
+
+    async function load() {
+      const params = new URLSearchParams({ page, limit });
+      const s = document.getElementById("search").value;
+      const c = document.getElementById("category").value;
+      const min = document.getElementById("min").value;
+      const max = document.getElementById("max").value;
+      if (s) params.append("search", s);
+      if (c) params.append("category", c);
+      if (min) params.append("min_price", min);
+      if (max) params.append("max_price", max);
+
+      const res = await fetch("/products?" + params.toString());
+      const items = await res.json();
+
+      const box = document.getElementById("products");
+      box.innerHTML = items.length
+        ? items.map(p => `
+            <div class="card">
+              <h3>${p.name}</h3>
+              <div class="price">₹${p.price}</div>
+              <div class="cat">${p.category}</div>
+              <button onclick="addToCart(${p.id})">Add to cart</button>
+            </div>`).join("")
+        : "<p>No products found.</p>";
+
+      document.getElementById("pageNum").textContent = "Page " + page;
+    }
+
+    function changePage(n) {
+      if (page + n < 1) return;
+      page += n;
+      load();
+    }
+
+    async function addToCart(id) {
+      await fetch("/cart/" + id, { method: "POST" });
+      loadCart();
+    }
+
+    async function removeFromCart(id) {
+      await fetch("/cart/" + id, { method: "DELETE" });
+      loadCart();
+    }
+
+    async function loadCart() {
+      const res = await fetch("/cart");
+      const data = await res.json();
+      const box = document.getElementById("cart");
+      box.innerHTML = data.items.length
+        ? data.items.map(i => `
+            <div class="cart-row">
+              <span>${i.name} x ${i.quantity}</span>
+              <span>₹${i.subtotal}
+                <button onclick="removeFromCart(${i.id})">Remove</button>
+              </span>
+            </div>`).join("") + `<h3>Total: ₹${data.total}</h3>`
+        : "<p>Cart is empty.</p>";
+    }
+
+    load();
+    loadCart();
+  </script>
+</body>
+</html>
